@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#f9c5df">
+    <title>Сканер и Накладные 💗</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+            background: radial-gradient(circle at 12% 10%, #fff 0, transparent 28%),
+                        radial-gradient(circle at 88% 90%, #f4d6ff 0, transparent 32%),
+                        linear-gradient(135deg, #ffd6e9, #f5d7ff, #ffe8f1);
+            color: #6b2d4f;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.82);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.92);
+            box-shadow: 0 10px 30px rgba(176, 72, 130, 0.14);
+        }
+        .btn-grad {
+            background: linear-gradient(110deg, #ff68a5, #a77be9);
+            color: #fff;
+            box-shadow: 0 6px 18px rgba(198, 61, 131, 0.3);
+        }
+        #reader video {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+            border-radius: 16px;
+        }
+    </style>
+</head>
+<body class="min-h-[100dvh] flex flex-col">
+    <header class="glass sticky top-0 z-30 px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="w-9 h-9 rounded-2xl btn-grad flex items-center justify-center text-lg shrink-0">
+                <i class="ph-bold ph-barcode"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-sm font-black leading-tight text-[#b93179] truncate">Сканер Накладных</div>
+                <div class="text-[11px] font-bold text-[#945d7b] truncate" id="scannerStatus">Готов к работе</div>
+            </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button id="openCatalogBtn" class="bg-white/95 border border-[#f0c2da] text-[#b93179] px-3 py-2 rounded-full text-xs font-extrabold flex items-center gap-1 active:scale-95 transition">
+                <i class="ph-bold ph-list-checks"></i>
+                <span>Список</span>
+            </button>
+            <button id="openAddModalBtn" class="btn-grad px-3 py-2 rounded-full text-xs font-extrabold flex items-center gap-1 active:scale-95 transition">
+                <i class="ph-bold ph-plus"></i>
+                <span>Товар</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-2xl w-full mx-auto p-3 flex flex-col gap-3 pb-24">
+        <section class="glass rounded-3xl p-3 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button id="toggleCameraBtn" class="btn-grad px-3.5 py-2 rounded-2xl text-xs font-extrabold flex items-center gap-1.5 active:scale-95 transition">
+                        <i class="ph-bold ph-camera"></i>
+                        <span id="cameraBtnLabel">Камера</span>
+                    </button>
+                    <label class="cursor-pointer bg-white/95 border border-[#f0c2da] text-[#b93179] px-3 py-2 rounded-2xl text-xs font-extrabold flex items-center gap-1 active:scale-95 transition">
+                        <i class="ph-bold ph-barcode"></i>
+                        <span>Снять код</span>
+                        <input id="snapCodeInput" type="file" accept="image/*" capture="environment" class="hidden">
+                    </label>
+                    <button id="scanActionModeBtn" class="bg-white/95 border border-[#f0c2da] text-[#b93179] px-3 py-2 rounded-2xl text-xs font-extrabold flex items-center gap-1 active:scale-95 transition" data-mode="add">
+                        <i class="ph-bold ph-plus-circle"></i>
+                        <span>Режим: +</span>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-1 bg-white/90 p-1 rounded-2xl border border-[#f0c2da]">
+                    <label id="labelPcs" class="flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold cursor-pointer bg-[#ffe3f1] text-[#b93179]">
+                        <input type="radio" name="unitMode" value="pcs" checked class="accent-[#c63d83]">
+                        <span>шт</span>
+                    </label>
+                    <label id="labelPack" class="flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold cursor-pointer text-[#8a5774]">
+                        <input type="radio" name="unitMode" value="pack" class="accent-[#c63d83]">
+                        <span>уп</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="relative rounded-2xl overflow-hidden bg-[#24131d] aspect-[16/10] flex items-center justify-center">
+                <div id="reader" class="w-full h-full hidden"></div>
+                <div id="cameraPlaceholder" class="text-center text-white/85 p-4">
+                    <i class="ph-duotone ph-qr-code text-4xl mb-1 text-[#ff9bc6]"></i>
+                    <div class="text-xs font-bold">Нажмите «Камера» или «Снять код» для фото-скана</div>
+                    <div class="text-[11px] text-white/65 mt-1">Для живого потока нужен HTTPS (например GitHub Pages)</div>
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <input id="manualCodeInput" type="text" placeholder="Штрих-код, QR или название..." class="flex-1 bg-white/95 border border-[#f0c2da] rounded-2xl px-3.5 py-2 text-sm font-bold outline-none focus:border-[#ff68a5]">
+                <button id="manualAddBtn" class="w-11 h-11 bg-white border border-[#f0c2da] text-[#b93179] rounded-2xl text-lg font-black active:scale-95 transition">+</button>
+                <button id="manualSubBtn" class="w-11 h-11 bg-white border border-[#f0c2da] text-[#b93179] rounded-2xl text-lg font-black active:scale-95 transition">-</button>
+            </div>
+        </section>
+
+        <section class="glass rounded-3xl p-3.5 grid grid-cols-3 gap-2 text-center">
+            <div class="bg-white/80 rounded-2xl p-2.5">
+                <div class="text-[10px] font-extrabold uppercase text-[#9b6582]">Кол-во</div>
+                <div id="summaryQty" class="text-sm font-black text-[#b93179] mt-0.5">0 ед.</div>
+            </div>
+            <div class="bg-white/80 rounded-2xl p-2.5">
+                <div class="text-[10px] font-extrabold uppercase text-[#9b6582]">Объём / Вес</div>
+                <div id="summaryVolume" class="text-sm font-black text-[#7f49c7] mt-0.5">0.0 л</div>
+            </div>
+            <div class="bg-white/80 rounded-2xl p-2.5">
+                <div class="text-[10px] font-extrabold uppercase text-[#9b6582]">Сумма</div>
+                <div id="summaryTotal" class="text-sm font-black text-[#b93179] mt-0.5">0 ₽</div>
+            </div>
+        </section>
+
+        <section class="glass rounded-3xl p-3.5 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-black text-[#b93179]">Накладная</h2>
+                <div class="flex items-center gap-1.5">
+                    <button id="resetInvoiceBtn" class="bg-white/95 border border-[#f0c2da] text-[#a34c7b] px-3 py-2 rounded-full text-xs font-extrabold active:scale-95 transition">Сбросить</button>
+                    <button id="shareInvoiceBtn" class="btn-grad px-3.5 py-2 rounded-full text-xs font-extrabold flex items-center gap-1 active:scale-95 transition">
+                        <i class="ph-bold ph-share-network"></i>
+                        <span>Поделиться</span>
+                    </button>
+                </div>
+            </div>
+            <div id="invoiceList" class="flex flex-col gap-2"></div>
+        </section>
+    </main>
+
+    <!-- Модалка добавления / редактирования товара -->
+    <div id="productModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass bg-white/95 rounded-3xl p-5 w-full max-w-md flex flex-col gap-2.5 max-h-[90dvh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h3 id="productModalTitle" class="text-base font-black text-[#b93179]">Добавить товар</h3>
+                <button id="closeProductModalBtn" class="text-[#9b6582] p-1"><i class="ph-bold ph-x text-xl"></i></button>
+            </div>
+            <label class="text-[11px] font-extrabold text-[#8a5774]">Штрих-код / QR-код
+                <input id="pCode" type="text" placeholder="4601234567890" class="mt-1 w-full bg-white border border-[#f0c2da] rounded-xl px-3 py-2 text-sm font-bold outline-none">
+            </label>
+            <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between">
+                    <label for="pName" class="text-[11px] font-extrabold text-[#8a5774]">Название товара</label>
+                    <label class="cursor-pointer text-[11px] font-extrabold text-[#b93179] bg-[#ffe6f2] px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                        <i class="ph-bold ph-camera"></i>
+                        <span>Считать с камеры</span>
+                        <input id="pNameCam" type="file" accept="image/*" capture="environment" class="hidden">
+                    </label>
+                </div>
+                <input id="pName" type="text" placeholder="Сок яблочный" class="w-full bg-white border border-[#f0c2da] rounded-xl px-3 py-2 text-sm font-bold outline-none">
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                <label class="text-[11px] font-extrabold text-[#8a5774]">Объём / вес
+                    <div class="mt-1 flex gap-1">
+                        <input id="pVolume" type="number" step="0.001" value="1" class="w-full bg-white border border-[#f0c2da] rounded-xl px-2 py-2 text-xs font-bold outline-none">
+                        <select id="pVolumeUnit" class="bg-white border border-[#f0c2da] rounded-xl px-1.5 text-xs font-bold outline-none">
+                            <option value="l">л</option>
+                            <option value="g">г</option>
+                        </select>
+                    </div>
+                </label>
+                <label class="text-[11px] font-extrabold text-[#8a5774]">Цена шт (₽)
+                    <input id="pPriceUnit" type="number" step="0.01" value="0" class="mt-1 w-full bg-white border border-[#f0c2da] rounded-xl px-2.5 py-2 text-xs font-bold outline-none focus:border-[#ff68a5]">
+                </label>
+                <label class="text-[11px] font-extrabold text-[#8a5774]">Цена уп (₽)
+                    <input id="pPricePack" type="number" step="0.01" value="0" class="mt-1 w-full bg-white border border-[#f0c2da] rounded-xl px-2.5 py-2 text-xs font-bold outline-none focus:border-[#ff68a5]">
+                </label>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <label class="text-[11px] font-extrabold text-[#8a5774]">Штук в упаковке
+                    <input id="pPackQty" type="number" min="1" value="12" class="mt-1 w-full bg-white border border-[#f0c2da] rounded-xl px-2.5 py-2 text-xs font-bold outline-none">
+                </label>
+                <label class="text-[11px] font-extrabold text-[#8a5774]">Фото с камеры
+                    <input id="pPhoto" type="file" accept="image/*" capture="environment" class="mt-1 w-full text-[11px] font-bold">
+                </label>
+            </div>
+            <button id="saveProductBtn" class="btn-grad py-3 rounded-2xl text-sm font-extrabold mt-1 active:scale-95 transition">Сохранить товар</button>
+        </div>
+    </div>
+
+    <!-- Модалка списка товаров -->
+    <div id="catalogModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass bg-white/95 rounded-3xl p-5 w-full max-w-lg flex flex-col gap-3 max-h-[88dvh]">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <h3 class="text-base font-black text-[#b93179]">Список товаров (<span id="catalogCount">0</span>)</h3>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button id="toggleImportBoxBtn" class="bg-[#ffe6f2] text-[#b93179] px-2.5 py-1 rounded-full text-[11px] font-extrabold">Импорт</button>
+                    <button id="exportCatalogBtn" class="bg-white border border-[#f0c2da] text-[#8a5774] px-2.5 py-1 rounded-full text-[11px] font-extrabold">Экспорт</button>
+                    <button id="resetCatalogBtn" class="bg-white border border-[#f0c2da] text-[#a34c7b] px-2.5 py-1 rounded-full text-[11px] font-extrabold">Сброс базы</button>
+                    <button id="closeCatalogModalBtn" class="text-[#9b6582] p-1"><i class="ph-bold ph-x text-xl"></i></button>
+                </div>
+            </div>
+            <div id="importBox" class="hidden flex flex-col gap-1.5 bg-white border border-[#f0c2da] rounded-2xl p-2.5">
+                <textarea id="importText" rows="3" placeholder="Код; Название; 1л (или 500г); ЦенаШт; ЦенаУп; ШтВУп" class="w-full text-xs font-bold outline-none resize-none"></textarea>
+                <button id="applyImportBtn" class="btn-grad py-1.5 rounded-xl text-xs font-extrabold">Добавить в базу</button>
+            </div>
+            <input id="catalogSearch" type="text" placeholder="Поиск по названию или коду..." class="w-full bg-white border border-[#f0c2da] rounded-2xl px-3.5 py-2 text-sm font-bold outline-none">
+            <div id="catalogList" class="flex-1 overflow-y-auto flex flex-col gap-2 pr-1"></div>
+            <div class="flex gap-2 pt-1">
+                <button id="addCheckedToInvoiceBtn" class="flex-1 bg-white border border-[#f0c2da] text-[#b93179] py-2.5 rounded-2xl text-xs font-extrabold">В накладную</button>
+                <button id="shareCheckedBtn" class="flex-1 btn-grad py-2.5 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1">
+                    <i class="ph-bold ph-share-network"></i>
+                    <span>Поделиться</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#4a1834] text-white text-xs font-extrabold px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-all z-50"></div>
+
+    <script>
+        const STORAGE_PRODUCTS = 'scanner_products_v3';
+        const STORAGE_INVOICE = 'scanner_invoice_v3';
+
+        const RAW_CATALOG = [
+            'Safran Aloe Vera Манго — 1,5 л, 6 шт. в упаковке',
+            'Dinastiya Лимонад Груша — 0,5 л, 6 шт. в упаковке',
+            'Dinastiya Блю Кюрасао — 0,5 л, 6 шт. в упаковке',
+            'Mirinda Апельсин — 1,5 л, 6 шт. в упаковке',
+            'Mirinda Апельсин — 0,33 л, 24 шт. в упаковке',
+            'Mirinda Green Apple — 0,33 л, 24 шт. в упаковке',
+            'Flash Up Energy Original — 0,45 л, 12 шт. в упаковке',
+            'Red Bull Energy Drink — 0,25 л, 24 шт. в упаковке',
+            'Red Bull Energy Drink — 0,473 л, 12 шт. в упаковке',
+            'Энергетик с пламенем — 0,45 л, 12 шт. в упаковке',
+            'Добрый Pulpy Апельсин — 0,45 л, 12 шт. в упаковке',
+            'Добрый Cola — 1,5 л, 6 шт. в упаковке',
+            'Добрый Cola — 0,5 л, 12 шт. в упаковке',
+            'Добрый Cola — 0,33 л, 12 шт. в упаковке',
+            'Royal Pomegranate Гранат — 0,33 л, 24 шт. в упаковке',
+            '7UP — 0,33 л, 24 шт. в упаковке',
+            'Mountain Dew — 0,33 л, 24 шт. в упаковке',
+            'Adrenaline Rush — 0,449 л, 12 шт. в упаковке',
+            'Adrenaline Rush — 0,25 л, 12 шт. в упаковке',
+            'Barbican Ассорти вкусов — 0,33 л, 24 шт. в упаковке',
+            'Gorilla Energy Drink — 0,275 л, 24 шт. в упаковке',
+            'Gorilla Energy Drink — 0,45 л, 12 шт. в упаковке',
+            'Lit Energy — 0,45 л, 12 шт. в упаковке',
+            'Pepsi — 1,5 л, 6 шт. в упаковке',
+            'Pepsi — 0,33 л, 24 шт. в упаковке',
+            'Coca-Cola — 1,5 л, 6 шт. в упаковке',
+            'Coca-Cola — 0,33 л, 24 шт. в упаковке',
+            'Coca-Cola — 0,5 л, 6 шт. в упаковке',
+            'Лимонад «От винта!» — 0,5 л, 12 шт. в упаковке',
+            'Лимонад «Мохито» — 0,45 л, 24 шт. в упаковке',
+            'Лимонад «Мохито» — 0,33 л, 12 шт. в упаковке',
+            'Лимонад «Натахтари» — 0,5 л, 20 шт. в упаковке',
+            'Лимонад «Натахтари» — 2 л, 6 шт. в упаковке',
+            'Лимонад «Волчок» — 0,5 л, 12 шт. в упаковке',
+            'Kinza Cola / Lemon / Pomegranate — 0,32 л, 24 шт. в упаковке',
+            'Kinza Blackcurrant — 0,32 л, 24 шт. в упаковке',
+            'Fanta Апельсин — 1,5 л, 6 шт. в упаковке',
+            'Fanta Апельсин — 0,33 л, 24 шт. в упаковке',
+            'Sprite Lemon & Mint — 0,33 л, 24 шт. в упаковке',
+            'Deneb Апельсин / Груша / Кола — 1,5 л, 6 шт. в упаковке',
+            'Deneb Груша — 0,5 л, 12 шт. в упаковке',
+            'Deneb Тархун — 1,5 л, 6 шт. в упаковке',
+            'Deneb Манго / Мохито — 0,33 л, 12 шт. в упаковке',
+            'Mendi Лимонад — 1,5 л, 6 шт. в упаковке',
+            'Mendi Лимонад — 0,5 л, 12 шт. в упаковке',
+            'Isaev Guava — 0,33 л, 12 шт. в упаковке',
+            'Barinoff Нектар Мультифруктовый — 0,25 л, 12 шт. в упаковке',
+            'Barinoff Нектар Персиковый — 0,25 л, 12 шт. в упаковке',
+            'Barinoff Нектар Гранатовый — 0,25 л, 6 шт. в упаковке',
+            'Barinoff Нектар Яблочный — 0,25 л, 6 шт. в упаковке',
+            'Сулак Нектар Яблоко-Абрикос — 0,25 л, 12 шт. в упаковке',
+            'Сулак Нектар Персик — 0,25 л, 12 шт. в упаковке',
+            'Сулак Нектар Гранат — 0,25 л, 12 шт. в упаковке',
+            'Сады Придонья — 0,2 л, 27 шт. в упаковке',
+            'Сочная долина — 1 л, 12 шт. в упаковке',
+            'Buko Сок — 1 л, 12 шт. в упаковке',
+            '100% Gold Вишня — 1 л, 12 шт. в упаковке',
+            'Lipton Ice Tea Персик / Зелёный — 1,5 л, 6 шт. в упаковке',
+            'Jumper Team — 0,33 л, 12 шт. в упаковке',
+            'Pootka Vitamin C — 0,24 л, 24 шт. в упаковке',
+            'Milaf Cola — 0,25 л, 24 шт. в упаковке',
+            'Let’s Be — 0,25 л, 12 шт. в упаковке',
+            'Барзими Мохито Лайм — 0,45 л, 12 шт. в упаковке',
+            'Талих вода — 1,5 л, 6 шт. в упаковке',
+            'Талих Sport — 0,5 л, 12 шт. в упаковке',
+            'Рычал-Су — 0,5 л, 20 шт. в упаковке',
+            'Рычал-Су — 1 л, 6 шт. в упаковке',
+            'Нарзан — 1 л, 6 шт. в упаковке',
+            'Боржоми — 0,5 л, 12 шт. в упаковке',
+            'Ессентуки №4 — 0,5 л, 20 шт. в упаковке',
+            'Pro Sport L-Carnitine — 0,5 л, 12 шт. в упаковке',
+            'Profi Sport BCAA — 0,5 л, 12 шт. в упаковке',
+            'Profi Sport Energy / Isotonic — 0,5 л, 12 шт. в упаковке',
+            'Drive Me Original — 0,449 л, 12 шт. в упаковке',
+            'Энергетик Grapefruit — 0,45 л, 12 шт. в упаковке',
+            'Dragon Sport — 0,45 л, 12 шт. в упаковке'
+        ];
+
+        function buildDefaultProducts() {
+            return RAW_CATALOG.map((line, i) => {
+                const match = line.match(/^(.*?)\s*[—-]\s*([\d,.\s]+)\s*л,\s*(\d+)\s*шт/i);
+                const name = match ? match[1].trim() : line.trim();
+                const volume = match ? parseFloat(match[2].replace(',', '.').trim()) || 0.5 : 0.5;
+                const packQty = match ? parseInt(match[3], 10) || 12 : 12;
+                return {
+                    code: String(4601001 + i),
+                    name,
+                    volume,
+                    volumeUnit: 'l',
+                    priceUnit: 0,
+                    pricePack: 0,
+                    packQty,
+                    photo: ''
+                };
+            });
+        }
+
+        const defaultProducts = buildDefaultProducts();
+        let products = JSON.parse(localStorage.getItem(STORAGE_PRODUCTS) || 'null') || defaultProducts;
+        let invoice = JSON.parse(localStorage.getItem(STORAGE_INVOICE) || '[]');
+        let checkedCodes = new Set(products.map(p => p.code));
+        let editingCode = null;
+        let scanMode = 'add';
+        let html5Qr = null;
+        let isCameraActive = false;
+        let lastCode = '', lastTime = 0;
+
+        let audioCtx = null;
+        function getAudioCtx() {
+            if (!audioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) audioCtx = new AudioCtx();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
+        document.addEventListener('pointerdown', getAudioCtx, { passive: true });
+
+        function playScannerBeep(isAdd) {
+            try {
+                const ctx = getAudioCtx();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                const pulse = (freq, start, dur, peak, type = 'square') => {
+                    const o = ctx.createOscillator();
+                    const g = ctx.createGain();
+                    o.type = type;
+                    o.frequency.setValueAtTime(freq, start);
+                    g.gain.setValueAtTime(0.0001, start);
+                    g.gain.exponentialRampToValueAtTime(peak, start + 0.006);
+                    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+                    o.connect(g);
+                    g.connect(ctx.destination);
+                    o.start(start);
+                    o.stop(start + dur + 0.01);
+                };
+                if (isAdd) {
+                    pulse(2150, now, 0.055, 0.14, 'square');
+                    pulse(2650, now + 0.068, 0.075, 0.16, 'square');
+                } else {
+                    pulse(480, now, 0.085, 0.14, 'sawtooth');
+                    pulse(310, now + 0.105, 0.13, 0.14, 'sawtooth');
+                }
+            } catch (_) {}
+        }
+
+        function vibratePattern(isAdd) {
+            try {
+                if (typeof navigator.vibrate === 'function') {
+                    navigator.vibrate(isAdd ? [35] : [75, 40, 75]);
+                }
+            } catch (_) {}
+        }
+
+        function feedbackAction(isAdd) {
+            vibratePattern(isAdd);
+            playScannerBeep(isAdd);
+        }
+
+        const toast = document.getElementById('toast');
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => toast.classList.add('opacity-0'), 2300);
+        }
+
+        function persist() {
+            localStorage.setItem(STORAGE_PRODUCTS, JSON.stringify(products));
+            localStorage.setItem(STORAGE_INVOICE, JSON.stringify(invoice));
+        }
+
+        function getUnitMode() { return document.querySelector('input[name="unitMode"]:checked').value; }
+        document.querySelectorAll('input[name="unitMode"]').forEach(r => {
+            r.addEventListener('change', () => {
+                const isPcs = getUnitMode() === 'pcs';
+                document.getElementById('labelPcs').className = `flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold cursor-pointer ${isPcs ? 'bg-[#ffe3f1] text-[#b93179]' : 'text-[#8a5774]'}`;
+                document.getElementById('labelPack').className = `flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold cursor-pointer ${!isPcs ? 'bg-[#ffe3f1] text-[#b93179]' : 'text-[#8a5774]'}`;
+            });
+        });
+
+        function formatVol(prod, pieces) {
+            const total = pieces * (Number(prod.volume) || 0);
+            if (prod.volumeUnit === 'g') return `${total.toFixed(0)} г`;
+            return `${Number(total.toFixed(3))} л`;
+        }
+
+        function findProduct(query) {
+            const q = String(query || '').trim().toLowerCase();
+            if (!q) return null;
+            return products.find(p => p.code.toLowerCase() === q || p.name.toLowerCase().includes(q));
+        }
+
+        function changeInvoiceQty(code, delta, unitOverride) {
+            const prod = products.find(p => p.code === code);
+            if (!prod) return showToast('Товар не найден в базе');
+            const unit = unitOverride || getUnitMode();
+            let entry = invoice.find(i => i.code === code && i.unit === unit);
+            if (!entry) {
+                if (delta <= 0) return showToast('В накладной нет этого товара');
+                entry = { code, unit, qty: 0 };
+                invoice.push(entry);
+            }
+            entry.qty += delta;
+            if (entry.qty <= 0) invoice = invoice.filter(i => !(i.code === code && i.unit === unit));
+            persist(); renderInvoice(); feedbackAction(delta > 0);
+            showToast(`${prod.name}: ${delta > 0 ? '+' : ''}${delta} ${unit === 'pack' ? 'уп' : 'шт'}`);
+        }
+
+        function handleScannedCode(raw) {
+            const code = String(raw || '').trim();
+            if (!code) return;
+            const now = Date.now();
+            if (code === lastCode && now - lastTime < 1400) return;
+            lastCode = code; lastTime = now;
+            const prod = findProduct(code);
+            if (prod) changeInvoiceQty(prod.code, scanMode === 'add' ? 1 : -1);
+            else {
+                feedbackAction(true);
+                openProductModal(null, code);
+                showToast('Новый код: заполните карточку');
+            }
+        }
+
+        function renderInvoice() {
+            const list = document.getElementById('invoiceList');
+            list.innerHTML = '';
+            let totalUnitsCount = 0, totalLiters = 0, totalGrams = 0, totalSum = 0;
+
+            if (!invoice.length) {
+                list.innerHTML = '<div class="text-xs font-bold text-[#9b6582] text-center py-6">Накладная пуста.</div>';
+            }
+            invoice.forEach(item => {
+                const p = products.find(x => x.code === item.code);
+                if (!p) return;
+                const isPack = item.unit === 'pack';
+                const unitPrice = isPack ? (Number(p.pricePack) || 0) : (Number(p.priceUnit) || 0);
+                const pieces = isPack ? item.qty * p.packQty : item.qty;
+                const lineSum = item.qty * unitPrice;
+                totalUnitsCount += item.qty;
+                if (p.volumeUnit === 'g') totalGrams += pieces * (Number(p.volume) || 0);
+                else totalLiters += pieces * (Number(p.volume) || 0);
+                totalSum += lineSum;
+
+                const row = document.createElement('div');
+                row.className = 'bg-white/95 border border-[#f2cce1] rounded-2xl p-2.5 flex items-center justify-between gap-2';
+                row.innerHTML = `
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-black text-[#6b2d4f] truncate">${p.name}</div>
+                        <div class="text-[11px] font-bold text-[#945d7b]">${formatVol(p, 1)} • ${unitPrice}₽/${isPack ? 'уп' : 'шт'} • <span class="text-[#b93179]">${lineSum.toFixed(0)}₽</span></div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button class="w-8 h-8 rounded-xl bg-[#ffe6f2] text-[#b93179] font-black" data-act="sub">-</button>
+                        <span class="min-w-[52px] text-center text-xs font-black">${item.qty} ${isPack ? 'уп' : 'шт'}</span>
+                        <button class="w-8 h-8 rounded-xl btn-grad font-black" data-act="add">+</button>
+                        <button class="w-8 h-8 rounded-xl bg-white border border-[#f0c2da] text-[#a34c7b] flex items-center justify-center" data-act="del"><i class="ph-bold ph-trash text-sm"></i></button>
+                    </div>
+                `;
+                row.querySelector('[data-act="sub"]').onclick = () => changeInvoiceQty(item.code, -1, item.unit);
+                row.querySelector('[data-act="add"]').onclick = () => changeInvoiceQty(item.code, 1, item.unit);
+                row.querySelector('[data-act="del"]').onclick = () => {
+                    invoice = invoice.filter(x => !(x.code === item.code && x.unit === item.unit));
+                    persist(); renderInvoice(); feedbackAction(false);
+                };
+                list.appendChild(row);
+            });
+            document.getElementById('summaryQty').textContent = `${totalUnitsCount} ед.`;
+            const volParts = [];
+            if (totalLiters > 0 || totalGrams === 0) volParts.push(`${totalLiters.toFixed(2)} л`);
+            if (totalGrams > 0) volParts.push(`${totalGrams.toFixed(0)} г`);
+            document.getElementById('summaryVolume').textContent = volParts.join(' / ');
+            document.getElementById('summaryTotal').textContent = `${totalSum.toFixed(0)} ₽`;
+        }
+
+        const readerEl = document.getElementById('reader');
+        const placeholder = document.getElementById('cameraPlaceholder');
+        const statusEl = document.getElementById('scannerStatus');
+
+        async function stopCamera() {
+            if (html5Qr) {
+                try { await html5Qr.stop(); await html5Qr.clear(); } catch (_) {}
+                html5Qr = null;
+            }
+            readerEl.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+            document.getElementById('cameraBtnLabel').textContent = 'Камера';
+            statusEl.textContent = 'Готов к работе';
+            isCameraActive = false;
+        }
+
+        document.getElementById('toggleCameraBtn').addEventListener('click', async () => {
+            getAudioCtx();
+            if (isCameraActive) return stopCamera();
+            if (!window.Html5Qrcode) return showToast('Используйте «Снять код»');
+            try {
+                placeholder.classList.add('hidden');
+                readerEl.classList.remove('hidden');
+                statusEl.textContent = 'Камера активна';
+                html5Qr = new Html5Qrcode('reader');
+                await html5Qr.start(
+                    { facingMode: 'environment' },
+                    { fps: 10, qrbox: { width: 240, height: 150 } },
+                    (decodedText) => handleScannedCode(decodedText),
+                    () => {}
+                );
+                document.getElementById('cameraBtnLabel').textContent = 'Стоп';
+                isCameraActive = true;
+            } catch (_) {
+                await stopCamera();
+                showToast('Камера недоступна — нажмите «Снять код»');
+            }
+        });
+
+        document.getElementById('snapCodeInput').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file || !window.Html5Qrcode) return;
+            try {
+                const tempQr = new Html5Qrcode('reader');
+                const code = await tempQr.scanFile(file, true);
+                await tempQr.clear();
+                handleScannedCode(code);
+            } catch (_) {
+                feedbackAction(false);
+                showToast('Код на фото не распознан, введите вручную');
+            }
+            e.target.value = '';
+        });
+
+        document.getElementById('pNameCam').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            if ('TextDetector' in window) {
+                try {
+                    const img = new Image();
+                    img.onload = async () => {
+                        try {
+                            const blocks = await new TextDetector().detect(img);
+                            if (blocks.length) {
+                                document.getElementById('pName').value = blocks.map(b => b.rawValue).join(' ').slice(0, 60);
+                                feedbackAction(true);
+                                showToast('Название считано');
+                            }
+                        } catch (_) {}
+                    };
+                    img.src = URL.createObjectURL(file);
+                    return;
+                } catch (_) {}
+            }
+            showToast('Фото сделано — введите название');
+        });
+
+        const scanModeBtn = document.getElementById('scanActionModeBtn');
+        scanModeBtn.addEventListener('click', () => {
+            scanMode = scanMode === 'add' ? 'sub' : 'add';
+            scanModeBtn.dataset.mode = scanMode;
+            scanModeBtn.innerHTML = scanMode === 'add'
+                ? '<i class="ph-bold ph-plus-circle"></i><span>Режим: +</span>'
+                : '<i class="ph-bold ph-minus-circle"></i><span>Режим: -</span>';
+            feedbackAction(scanMode === 'add');
+        });
+
+        document.getElementById('manualAddBtn').onclick = () => {
+            const p = findProduct(document.getElementById('manualCodeInput').value);
+            if (!p) { feedbackAction(false); return showToast('Товар не найден'); }
+            changeInvoiceQty(p.code, 1);
+        };
+        document.getElementById('manualSubBtn').onclick = () => {
+            const p = findProduct(document.getElementById('manualCodeInput').value);
+            if (!p) { feedbackAction(false); return showToast('Товар не найден'); }
+            changeInvoiceQty(p.code, -1);
+        };
+
+        function formatInvoiceText(itemsList, title = 'НАКЛАДНАЯ') {
+            const lines = [title, '────────────────────'];
+            let sum = 0, liters = 0, grams = 0;
+            itemsList.forEach((entry, idx) => {
+                const p = products.find(x => x.code === entry.code);
+                if (!p) return;
+                const isPack = entry.unit === 'pack';
+                const qty = entry.qty || 1;
+                const price = isPack ? (Number(p.pricePack) || 0) : (Number(p.priceUnit) || 0);
+                const lineSum = qty * price;
+                const pieces = isPack ? qty * p.packQty : qty;
+                sum += lineSum;
+                if (p.volumeUnit === 'g') grams += pieces * (Number(p.volume) || 0);
+                else liters += pieces * (Number(p.volume) || 0);
+                lines.push(`${idx + 1}. ${p.name} (${formatVol(p, 1)}) — ${qty} ${isPack ? 'уп' : 'шт'} × ${price}₽ = ${lineSum.toFixed(0)}₽`);
+            });
+            lines.push('────────────────────');
+            const volStr = [liters > 0 || grams === 0 ? `${liters.toFixed(2)} л` : '', grams > 0 ? `${grams.toFixed(0)} г` : ''].filter(Boolean).join(' / ');
+            lines.push(`Объём/вес: ${volStr} | Итого: ${sum.toFixed(0)} ₽`);
+            return lines.join('\n');
+        }
+
+        async function shareText(text) {
+            if (navigator.share) { try { await navigator.share({ title: 'Накладная', text }); return; } catch (_) {} }
+            try { await navigator.clipboard.writeText(text); showToast('Скопировано!'); } catch (_) { alert(text); }
+        }
+
+        document.getElementById('resetInvoiceBtn').onclick = () => { invoice = []; persist(); renderInvoice(); feedbackAction(false); showToast('Сброшено'); };
+        document.getElementById('shareInvoiceBtn').onclick = () => { if (!invoice.length) return showToast('Накладная пуста'); shareText(formatInvoiceText(invoice, 'НАКЛАДНАЯ')); };
+
+        const productModal = document.getElementById('productModal');
+        function openProductModal(prod = null, presetCode = '') {
+            editingCode = prod ? prod.code : null;
+            document.getElementById('productModalTitle').textContent = prod ? 'Редактировать ценник и товар' : 'Добавить товар';
+            document.getElementById('pCode').value = prod ? prod.code : presetCode;
+            document.getElementById('pName').value = prod ? prod.name : '';
+            document.getElementById('pVolume').value = prod ? prod.volume : 1;
+            document.getElementById('pVolumeUnit').value = prod ? prod.volumeUnit : 'l';
+            document.getElementById('pPriceUnit').value = prod ? prod.priceUnit : 0;
+            document.getElementById('pPricePack').value = prod ? prod.pricePack : 0;
+            document.getElementById('pPackQty').value = prod ? prod.packQty : 12;
+            productModal.classList.remove('hidden');
+            productModal.classList.add('flex');
+        }
+
+        document.getElementById('openAddModalBtn').onclick = () => openProductModal(null);
+        document.getElementById('closeProductModalBtn').onclick = () => { editingCode = null; productModal.classList.add('hidden'); productModal.classList.remove('flex'); };
+
+        document.getElementById('saveProductBtn').onclick = () => {
+            const code = document.getElementById('pCode').value.trim() || String(Date.now());
+            const name = document.getElementById('pName').value.trim();
+            if (!name) { feedbackAction(false); return showToast('Введите название'); }
+            const newProd = {
+                code,
+                name,
+                volume: parseFloat(document.getElementById('pVolume').value) || 0,
+                volumeUnit: document.getElementById('pVolumeUnit').value,
+                priceUnit: parseFloat(document.getElementById('pPriceUnit').value) || 0,
+                pricePack: parseFloat(document.getElementById('pPricePack').value) || 0,
+                packQty: parseInt(document.getElementById('pPackQty').value, 10) || 1,
+                photo: ''
+            };
+
+            if (editingCode) {
+                const oldIdx = products.findIndex(x => x.code === editingCode);
+                if (oldIdx >= 0) products[oldIdx] = newProd;
+                if (editingCode !== code) {
+                    invoice.forEach(item => { if (item.code === editingCode) item.code = code; });
+                    checkedCodes.delete(editingCode);
+                }
+            } else {
+                const idx = products.findIndex(x => x.code === code);
+                if (idx >= 0) products[idx] = newProd; else products.push(newProd);
+            }
+
+            checkedCodes.add(code);
+            persist();
+            renderInvoice();
+            if (!catalogModal.classList.contains('hidden')) renderCatalog();
+            editingCode = null;
+            productModal.classList.add('hidden');
+            productModal.classList.remove('flex');
+            feedbackAction(true);
+            showToast('Ценник и товар сохранены');
+        };
+
+        const catalogModal = document.getElementById('catalogModal');
+        function renderCatalog() {
+            const q = document.getElementById('catalogSearch').value.trim().toLowerCase();
+            const list = document.getElementById('catalogList');
+            document.getElementById('catalogCount').textContent = products.length;
+            list.innerHTML = '';
+            products.filter(p => !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)).forEach(p => {
+                const row = document.createElement('div');
+                row.className = 'bg-white border border-[#f2cce1] rounded-2xl p-2.5 flex items-center justify-between gap-2';
+                row.innerHTML = `
+                    <label class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                        <input type="checkbox" ${checkedCodes.has(p.code) ? 'checked' : ''} class="w-4 h-4 accent-[#c63d83] shrink-0">
+                        <div class="min-w-0">
+                            <div class="text-xs font-black text-[#6b2d4f] truncate">${p.name}</div>
+                            <div class="text-[11px] font-bold text-[#945d7b]">${formatVol(p, 1)} • шт: <span class="text-[#b93179]">${p.priceUnit}₽</span> • уп (${p.packQty}шт): <span class="text-[#b93179]">${p.pricePack}₽</span></div>
+                        </div>
+                    </label>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button class="text-[#b93179] bg-[#ffe6f2] px-2 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1" data-act="edit" title="Редактировать ценник">
+                            <i class="ph-bold ph-pencil-simple"></i>
+                            <span>Цена</span>
+                        </button>
+                        <button class="text-[#a34c7b] p-1.5" data-act="del" title="Удалить"><i class="ph-bold ph-trash"></i></button>
+                    </div>
+                `;
+                row.querySelector('input[type="checkbox"]').onchange = (e) => e.target.checked ? checkedCodes.add(p.code) : checkedCodes.delete(p.code);
+                row.querySelector('[data-act="edit"]').onclick = () => openProductModal(p);
+                row.querySelector('[data-act="del"]').onclick = () => {
+                    products = products.filter(x => x.code !== p.code);
+                    checkedCodes.delete(p.code);
+                    persist();
+                    renderCatalog();
+                    feedbackAction(false);
+                };
+                list.appendChild(row);
+            });
+        }
+
+        document.getElementById('toggleImportBoxBtn').onclick = () => document.getElementById('importBox').classList.toggle('hidden');
+        document.getElementById('applyImportBtn').onclick = () => {
+            const raw = document.getElementById('importText').value.trim();
+            if (!raw) return;
+            raw.split('\n').forEach(line => {
+                const parts = line.split(/[;,|\t]/).map(s => s.trim());
+                if (parts.length >= 2) {
+                    const code = parts[0] || String(Date.now() + Math.random());
+                    const volRaw = parts[2] || '1л';
+                    products.push({
+                        code, name: parts[1],
+                        volume: parseFloat(volRaw.replace(/[^\d.]/g, '')) || 1,
+                        volumeUnit: /г|g/i.test(volRaw) ? 'g' : 'l',
+                        priceUnit: parseFloat(parts[3]) || 0,
+                        pricePack: parseFloat(parts[4]) || 0,
+                        packQty: parseInt(parts[5], 10) || 1,
+                        photo: ''
+                    });
+                    checkedCodes.add(code);
+                }
+            });
+            persist(); renderCatalog(); feedbackAction(true); showToast('Список добавлен');
+        };
+        document.getElementById('exportCatalogBtn').onclick = () => shareText(JSON.stringify(products));
+        document.getElementById('resetCatalogBtn').onclick = () => {
+            products = buildDefaultProducts();
+            checkedCodes = new Set(products.map(p => p.code));
+            persist();
+            renderCatalog();
+            renderInvoice();
+            feedbackAction(false);
+            showToast('База сброшена к списку из 74 позиций');
+        };
+
+        document.getElementById('openCatalogBtn').onclick = () => { renderCatalog(); catalogModal.classList.remove('hidden'); catalogModal.classList.add('flex'); };
+        document.getElementById('closeCatalogModalBtn').onclick = () => { catalogModal.classList.add('hidden'); catalogModal.classList.remove('flex'); };
+        document.getElementById('catalogSearch').oninput = renderCatalog;
+        document.getElementById('addCheckedToInvoiceBtn').onclick = () => {
+            const unit = getUnitMode();
+            checkedCodes.forEach(code => changeInvoiceQty(code, 1, unit));
+            catalogModal.classList.add('hidden'); catalogModal.classList.remove('flex');
+        };
+        document.getElementById('shareCheckedBtn').onclick = () => {
+            const unit = getUnitMode();
+            const entries = Array.from(checkedCodes).map(code => ({ code, unit, qty: 1 }));
+            if (!entries.length) return showToast('Выберите товар');
+            shareText(formatInvoiceText(entries, 'ВЫБРАННЫЕ ТОВАРЫ'));
+        };
+
+        renderInvoice();
+    </script>
+</body>
+</html>
